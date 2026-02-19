@@ -210,7 +210,7 @@ fn render_mcp_list_global(
     let list = List::new(items)
         .block(block)
         .highlight_style(highlight_style)
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -339,7 +339,7 @@ fn render_mcp_list_project(
     let list = List::new(items)
         .block(block)
         .highlight_style(highlight_style)
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -443,7 +443,7 @@ fn render_permissions(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -506,7 +506,7 @@ fn render_plugins(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -560,7 +560,7 @@ fn render_skills(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -672,7 +672,7 @@ fn render_memory(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -753,7 +753,7 @@ fn render_hooks(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, area, &mut state);
 }
@@ -836,9 +836,11 @@ fn render_project_list(
 ) {
     let indices = app.compute_project_indices(sort_mode, filter);
 
+    let total_cost: f64 = app.config.projects.iter().map(|p| p.cost).sum();
     let title = format!(
-        " All Projects ({})  [sorted by: {}] ",
+        " All Projects ({})  ${:.2}  [sorted by: {}] ",
         app.config.projects.len(),
+        total_cost,
         sort_mode.label()
     );
 
@@ -956,7 +958,7 @@ fn render_project_list(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, list_area, &mut state);
 }
@@ -1125,7 +1127,7 @@ fn render_project_detail(
         } else {
             Style::default()
         })
-        .highlight_symbol("│ ");
+        .highlight_symbol("> ");
 
     frame.render_stateful_widget(list, list_area, &mut state);
 }

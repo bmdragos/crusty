@@ -71,7 +71,7 @@ pub fn render(app: &App, frame: &mut Frame, area: Rect) {
             Style::default()
                 .fg(Color::Gray)
         })
-        .highlight_symbol(if focused { "│" } else { " " });
+        .highlight_symbol(if focused { ">" } else { " " });
 
     frame.render_stateful_widget(list, area, &mut state);
 }
