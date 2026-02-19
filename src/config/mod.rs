@@ -81,7 +81,10 @@ impl ConfigPaths {
 }
 
 fn encode_project_path(path: &Path) -> String {
-    path.to_string_lossy().replace('/', "-")
+    path.to_string_lossy()
+        .replace('/', "-")
+        .replace(' ', "-")
+        .replace('_', "-")
 }
 
 /// A discovered CLAUDE.md or memory file

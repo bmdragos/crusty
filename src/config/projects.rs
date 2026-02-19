@@ -60,7 +60,7 @@ pub fn load_projects(user_claude_json: &Value) -> Vec<ProjectInfo> {
                 .and_then(|v| v.as_u64())
                 .unwrap_or(0);
 
-            let encoded = path.replace('/', "-");
+            let encoded = path.replace('/', "-").replace(' ', "-").replace('_', "-");
             let project_transcript_dir = projects_dir.join(&encoded);
             let sessions = scan_transcripts(&project_transcript_dir);
 
@@ -96,15 +96,51 @@ fn scan_transcripts(dir: &Path) -> Vec<TranscriptInfo> {
         return transcripts;
     };
 
-    for entry in entries.flatten() {
+    // Collect all entries first so we can check for sibling .jsonl files
+    let entries: Vec<_> = entries.flatten().collect();
+
+    // Build a set of session IDs that have .jsonl files
+    let mut jsonl_ids: std::collections::HashSet<String> = std::collections::HashSet::new();
+
+    for entry in &entries {
+        let path = entry.path();
+        if !path.is_dir() && path.extension().is_some_and(|e| e == "jsonl") {
+            if let Some(stem) = path.file_stem() {
+                jsonl_ids.insert(stem.to_string_lossy().to_string());
+            }
+        }
+    }
+
+    for entry in &entries {
         let path = entry.path();
 
-        // Skip directories (including subagents/)
         if path.is_dir() {
-            continue;
-        }
+            let dir_name = path
+                .file_name()
+                .map(|n| n.to_string_lossy().to_string())
+                .unwrap_or_default();
 
-        if path.extension().is_some_and(|e| e == "jsonl") {
+            // Skip non-session dirs (memory, etc.) and dirs that have a sibling .jsonl
+            if dir_name == "memory" || jsonl_ids.contains(&dir_name) {
+                continue;
+            }
+
+            // UUID directory without a sibling .jsonl — count as a session
+            let metadata = std::fs::metadata(&path).ok();
+            let modified = metadata
+                .and_then(|m| m.modified().ok())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
+
+            // Try to find a first message from subagent transcripts
+            let first_message = find_first_message_in_session_dir(&path);
+
+            transcripts.push(TranscriptInfo {
+                session_id: dir_name,
+                size_bytes: 0,
+                modified,
+                first_message,
+            });
+        } else if path.extension().is_some_and(|e| e == "jsonl") {
             let session_id = path
                 .file_stem()
                 .map(|s| s.to_string_lossy().to_string())
@@ -131,6 +167,39 @@ fn scan_transcripts(dir: &Path) -> Vec<TranscriptInfo> {
     transcripts.sort_by(|a, b| b.modified.cmp(&a.modified));
 
     transcripts
+}
+
+/// For session directories without a top-level .jsonl, try to extract a first message
+/// from subagent transcripts.
+fn find_first_message_in_session_dir(dir: &Path) -> String {
+    let subagents = dir.join("subagents");
+    if !subagents.exists() {
+        return String::new();
+    }
+
+    let Ok(entries) = std::fs::read_dir(&subagents) else {
+        return String::new();
+    };
+
+    // Find the oldest subagent .jsonl (likely the first task)
+    let mut oldest: Option<(SystemTime, std::path::PathBuf)> = None;
+    for entry in entries.flatten() {
+        let path = entry.path();
+        if path.extension().is_some_and(|e| e == "jsonl") {
+            let modified = std::fs::metadata(&path)
+                .and_then(|m| m.modified())
+                .unwrap_or(SystemTime::UNIX_EPOCH);
+            if oldest.as_ref().is_none_or(|(t, _)| modified < *t) {
+                oldest = Some((modified, path));
+            }
+        }
+    }
+
+    if let Some((_, path)) = oldest {
+        extract_first_message(&path)
+    } else {
+        String::new()
+    }
 }
 
 fn extract_first_message(path: &Path) -> String {
